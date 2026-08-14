@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "813832542964-qcc6oj7j8jbbl5his7tvp9h7qvb3f37k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.sampada",
+            "certificate_hash": "77d4bf6875159036367801297c6a1f05709d46b3"
+          }
+        },
+        {
           "client_id": "813832542964-8c4gut4u9it22dun1lacq0uvk88ak41k.apps.googleusercontent.com",
           "client_type": 3
         }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sampada/core/network/network_exceptions.dart';
 import 'package:sampada/core/services/notification_service.dart';
 import 'package:sampada/data/repositories/auth_repository.dart';
@@ -158,9 +159,21 @@ class AuthProvider with ChangeNotifier {
       final credential = await _repository.signInWithGoogle();
       _user = credential.user;
       await NotificationService().syncAfterLogin();
+    } on GoogleSignInException catch (e) {
+      // Credential Manager reports a signing-certificate/OAuth mismatch as a
+      // provider or client configuration error. Expose a useful message to the
+      // user instead of the opaque Android `GetCredentialResponse` log line.
+      _error = switch (e.code) {
+        GoogleSignInExceptionCode.canceled => null,
+        GoogleSignInExceptionCode.clientConfigurationError ||
+        GoogleSignInExceptionCode.providerConfigurationError =>
+          'Google Sign-In is not configured for this app build. Please contact support.',
+        GoogleSignInExceptionCode.uiUnavailable =>
+          'Google Sign-In is unavailable on this device. Please use email and password.',
+        _ => 'Google Sign-In could not be completed. Please try again.',
+      };
     } catch (e) {
-      final msg = e.toString().toLowerCase();
-      _error = msg.contains('cancel') ? null : e.toString();
+      _error = _handleAuthError(e);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -311,7 +324,6 @@ class AuthProvider with ChangeNotifier {
     }
   }
 }
-
 
 
 

@@ -28,7 +28,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _selectedCategory = 'All';
 
   /// Root tab: back doesn't pop, but it shouldn't be a dead key either.
@@ -38,15 +38,39 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Fetch sites and events when the home screen is first loaded
+    WidgetsBinding.instance.addObserver(this);
+    // Fetch sites and events after the first frame so providers can safely
+    // call notifyListeners without triggering "called during build" errors.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<HeritageProvider>().fetchSites();
-      context.read<EventProvider>().loadUpcomingEvents();
-      _loadFeaturedSites();
-      // Ask for notification permission here — once, in context — rather than
-      // on the splash. No-ops after the first time and if push is off.
-      NotificationService().ensurePermissionPrompt();
+      _loadInitialData();
     });
+  }
+
+  void _loadInitialData() {
+    // No need to await these — the UI shows loading states.
+    context.read<HeritageProvider>().fetchSites();
+    context.read<EventProvider>().loadUpcomingEvents();
+    _loadFeaturedSites();
+    // Ask for notification permission here — once, in context — rather than
+    // on the splash. No-ops after the first time and if push is off.
+    NotificationService().ensurePermissionPrompt();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // When the user returns to the app (e.g. after enabling location in
+    // settings), re-run the location-gated fetches. This is a common path
+    // on first run, where the initial `loadUpcomingEvents` may have failed
+    // if the user took a moment to grant the permission.
+    if (state == AppLifecycleState.resumed) {
+      _loadInitialData();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   /// Two-phase featured-sites fetch: an immediate no-coords call so the
@@ -382,7 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Text(
                           l10n.noDistrictsAvailable,
                           style: const TextStyle(
-                              color: AppColors.kColorTextMuted, fontSize: 14),
+                              color: Colors.red, fontSize: 14),
                         ),
                       );
                     } else {

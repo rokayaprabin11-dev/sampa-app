@@ -40,19 +40,29 @@ class NearbyService {
   static const double _regionRadiusKm = 10;
 
   Future<void> start() async {
-    if (_started) return;
-    if (!await _ensurePermission()) return;
+    debugPrint('NearbyService: start() requested');
+    if (_started) {
+      debugPrint('NearbyService: already started, ignoring start()');
+      return;
+    }
+    final ok = await _ensurePermission();
+    debugPrint('NearbyService: permission check -> $ok');
+    if (!ok) return;
     _started = true;
     _sub = _geo.geofenceEvents().listen(_onGeofence);
+    debugPrint('NearbyService: listening to geofence events');
     await refreshRegions();
+    debugPrint('NearbyService: refreshRegions completed, registered=${_registered.length}');
   }
 
   /// Tears down the client half entirely: no listener, no native regions. This
   /// is what the "Nearby Site Alerts" switch turns off.
   Future<void> stop() async {
+    debugPrint('NearbyService: stop() requested');
     await _sub?.cancel();
     _sub = null;
     for (final id in _registered) {
+      debugPrint('NearbyService: removing registered region $id');
       await _geo.removeGeofence(id);
     }
     debugPrint('NearbyService: stopped, ${_registered.length} regions removed');
@@ -123,6 +133,7 @@ class NearbyService {
   }
 
   Future<void> _onGeofence(GeofenceEvent e) async {
+    debugPrint('NearbyService: geofence event -> id=${e.geofenceId} type=${e.type}');
     if (e.type != GeofenceEventType.enter) return;
     // Server decides whether to notify (cooldown/prefs/ranking) from the fix.
     await _postLocation();

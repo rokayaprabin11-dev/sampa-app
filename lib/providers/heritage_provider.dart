@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sampada/data/models/heritage_site.dart';
 import 'package:sampada/data/repositories/heritage_repository.dart';
@@ -42,8 +43,31 @@ class HeritageProvider with ChangeNotifier {
   static const int _maxRecent = 8;
   static const String _recentKey = 'heritage_recent_searches';
   List<String> _recentSearches = [];
+  bool _notificationQueued = false;
+  bool _disposed = false;
 
   HeritageProvider({required this.repository, this.autoSyncProvider});
+
+  /// A provider update can occasionally complete while Flutter is rebuilding a
+  /// dependent widget (for example after a route transition). Scheduling that
+  /// particular update for the end of the frame avoids calling
+  /// `markNeedsBuild` during build, while notifications outside a build remain
+  /// synchronous.
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_notificationQueued) return;
+      _notificationQueued = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _notificationQueued = false;
+        if (!_disposed) super.notifyListeners();
+      });
+      return;
+    }
+    super.notifyListeners();
+  }
 
   List<HeritageSite> get sites => _sites;
   List<DistrictModel> get districts => _districts;
@@ -147,6 +171,7 @@ class HeritageProvider with ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _debounceTimer?.cancel();
     super.dispose();
   }
